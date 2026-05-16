@@ -55,13 +55,13 @@ export default async function AdminRidersPage() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {(riders ?? []).map((r) => (
-              <tr key={r.id} className="hover:bg-gray-50 transition-colors">
+              <tr key={r.id} className="hover:bg-gray-50 transition-colors align-middle">
                 <td className="px-4 py-3 font-medium text-gray-800">{r.full_name}</td>
                 <td className="px-4 py-3 text-gray-600">{r.phone ?? '—'}</td>
                 <td className="px-4 py-3 text-gray-600">{deliveryCounts[r.id] ?? 0}</td>
                 <td className="px-4 py-3 text-gray-400">{new Date(r.created_at).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <span className={`text-xs px-2 py-0.5 rounded-full w-fit font-medium ${r.is_approved ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
                       {r.is_approved ? 'Approved' : 'Pending'}
                     </span>

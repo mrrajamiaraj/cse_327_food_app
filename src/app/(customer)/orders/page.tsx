@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import ClearCartOnSuccess from './ClearCartOnSuccess'
+import ReportModal from '@/components/shared/ReportModal'
+import ReviewModal from '@/components/shared/ReviewModal'
 import type { Database } from '@/types/database.types'
 
 type OrderStatus = Database['public']['Enums']['order_status']
@@ -34,19 +36,40 @@ export default async function OrdersPage({
 }) {
   const { new: newOrderId } = await searchParams
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data: { user } } = await supabase.auth.getUser()
 
   const { data: orders } = await supabase
     .from('orders')
     .select(`
       id, status, subtotal, delivery_fee, total_amount, created_at,
-      restaurants ( name ),
+      restaurant_id, rider_id,
+      restaurants ( id, name, owner_id ),
       order_items ( name, price, quantity )
     `)
     .eq('customer_id', user!.id)
     .order('created_at', { ascending: false })
+
+  // Fetch rider names separately
+  const riderIds = [...new Set((orders ?? []).map(o => o.rider_id).filter((x): x is string => !!x))]
+  const { data: riderProfiles } = riderIds.length
+    ? await supabase.from('profiles').select('id, full_name').in('id', riderIds)
+    : { data: [] }
+  const riderMap: Record<string, string> = {}
+  for (const p of riderProfiles ?? []) riderMap[p.id] = p.full_name
+
+  // One report per order per target — track reported order+target combos
+  const { data: myReports } = await supabase
+    .from('reports')
+    .select('order_id, target_id')
+    .eq('reporter_id', user!.id)
+  const reportedSet = new Set((myReports ?? []).map(r => `${r.order_id}:${r.target_id}`))
+
+  // Track which delivered orders already have a review
+  const { data: myReviews } = await supabase
+    .from('reviews')
+    .select('order_id')
+    .eq('customer_id', user!.id)
+  const reviewedOrderIds = new Set((myReviews ?? []).map(r => r.order_id))
 
   return (
     <div>
@@ -75,6 +98,10 @@ export default async function OrdersPage({
         <div className="space-y-4">
           {orders.map((order) => {
             const status = order.status as OrderStatus
+            const restaurant = order.restaurants as { id: string; name: string; owner_id: string } | null
+            const canReport = status === 'delivered' || status === 'cancelled'
+            const canReview = status === 'delivered' && !!restaurant && !reviewedOrderIds.has(order.id)
+
             return (
               <div
                 key={order.id}
@@ -85,7 +112,7 @@ export default async function OrdersPage({
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>
                     <p className="font-semibold text-gray-800">
-                      {(order.restaurants as { name: string } | null)?.name ?? 'Restaurant'}
+                      {restaurant?.name ?? 'Restaurant'}
                     </p>
                     <p className="text-xs text-gray-400 mt-0.5">
                       #{order.id.slice(0, 8).toUpperCase()} ·{' '}
@@ -123,6 +150,61 @@ export default async function OrdersPage({
                   >
                     Track Order →
                   </Link>
+                )}
+
+                {/* Review button — delivered orders not yet reviewed */}
+                {canReview && (
+                  <div className="mt-3 pt-3 border-t border-gray-100">
+                    <ReviewModal
+                      orderId={order.id}
+                      restaurantId={restaurant!.id}
+                      restaurantName={restaurant!.name}
+                    >
+                      <span className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-sm font-semibold border-2 transition hover:bg-yellow-50 cursor-pointer"
+                        style={{ borderColor: '#F59E0B', color: '#B45309' }}>
+                        ⭐ Leave a Review
+                      </span>
+                    </ReviewModal>
+                  </div>
+                )}
+
+                {/* Already reviewed badge */}
+                {status === 'delivered' && !!restaurant && reviewedOrderIds.has(order.id) && (
+                  <div className="mt-3 pt-3 border-t border-gray-100">
+                    <p className="text-xs text-gray-400 text-center">✅ You reviewed this order</p>
+                  </div>
+                )}
+
+                {/* Report buttons — one per target per order */}
+                {canReport && (
+                  <div className="mt-3 flex flex-wrap gap-2 pt-3 border-t border-gray-100">
+                    {restaurant && !reportedSet.has(`${order.id}:${restaurant.owner_id}`) && (
+                      <ReportModal
+                        orderId={order.id}
+                        targetId={restaurant.owner_id}
+                        targetName={restaurant.name}
+                        reporterType="customer"
+                        targetType="restaurant"
+                      >
+                        <span className="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition cursor-pointer">
+                          Report Restaurant
+                        </span>
+                      </ReportModal>
+                    )}
+                    {order.rider_id && !reportedSet.has(`${order.id}:${order.rider_id}`) && (
+                      <ReportModal
+                        orderId={order.id}
+                        targetId={order.rider_id}
+                        targetName={riderMap[order.rider_id] ?? 'Rider'}
+                        reporterType="customer"
+                        targetType="rider"
+                      >
+                        <span className="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition cursor-pointer">
+                          Report Rider
+                        </span>
+                      </ReportModal>
+                    )}
+                  </div>
                 )}
               </div>
             )

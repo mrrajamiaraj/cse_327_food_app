@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import AdminAnalytics from './AdminAnalytics'
 
 export default async function AdminDashboardPage() {
   const supabase = await createClient()
@@ -26,6 +27,13 @@ export default async function AdminDashboardPage() {
       .select('id, status, total_amount, created_at, customer_id, restaurant_id')
       .order('created_at', { ascending: false })
       .limit(5),
+  ])
+
+  // Analytics data
+  const [{ data: allOrders }, { data: allProfiles }, { data: platformEarningsRows }] = await Promise.all([
+    supabase.from('orders').select('id, status, total_amount, created_at'),
+    supabase.from('profiles').select('id, role, created_at'),
+    supabase.from('platform_earnings').select('total, created_at'),
   ])
 
   // Fetch names separately to avoid ambiguous FK joins
@@ -76,6 +84,13 @@ export default async function AdminDashboardPage() {
           </div>
         ))}
       </div>
+
+      {/* Analytics charts */}
+      <AdminAnalytics
+        orders={allOrders ?? []}
+        profiles={allProfiles ?? []}
+        platformEarnings={platformEarningsRows ?? []}
+      />
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Recent pending reports */}

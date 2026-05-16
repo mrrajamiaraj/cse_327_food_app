@@ -87,8 +87,20 @@ export async function actionReport(
     .from('reports').select('target_id').eq('id', reportId).single()
   if (!report) return 'Report not found'
 
-  if (action === 'suspend') await suspendUser(report.target_id)
-  if (action === 'ban') await banUser(report.target_id)
+  if (action === 'warn') {
+    const warning = note?.trim() || 'You have received a warning from the admin.'
+    await supabase.from('profiles').update({ admin_warning: warning }).eq('id', report.target_id)
+  }
+
+  if (action === 'suspend') {
+    await suspendUser(report.target_id)
+    await supabase.from('profiles').update({ admin_warning: null }).eq('id', report.target_id)
+  }
+
+  if (action === 'ban') {
+    await banUser(report.target_id)
+    await supabase.from('profiles').update({ admin_warning: null }).eq('id', report.target_id)
+  }
 
   await supabase.from('reports').update({
     status: 'actioned',

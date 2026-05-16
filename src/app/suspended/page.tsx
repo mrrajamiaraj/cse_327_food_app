@@ -1,13 +1,15 @@
+import Image from 'next/image'
 import { signOut } from '@/lib/actions/auth'
 
 export default function SuspendedPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-10 text-center">
-        <div className="mb-4">
-          <span className="text-3xl font-bold" style={{ color: '#D70F64' }}>
-            foodpanda
-          </span>
+        <div className="mb-4 flex items-center justify-center gap-2">
+          <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 border border-gray-100">
+            <Image src="/logo-cropped.png" alt="Food Lagbe" width={40} height={40} className="w-full h-full object-contain" />
+          </div>
+          <span className="text-2xl font-semibold tracking-tight text-gray-800">Food Lagbe</span>
         </div>
 
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">

@@ -8,7 +8,8 @@ import { placeOrder } from '@/lib/actions/orders'
 import { MAPS_CONFIG } from '@/lib/maps/google'
 
 export default function CheckoutClient({ walletBalance }: { walletBalance: number }) {
-  const [cart, setCart] = useState<CartState>({ items: {}, restaurantId: null })
+  const [cart, setCart]                     = useState<CartState>({ items: {}, restaurantId: null })
+  const [instructions, setInstructions]     = useState('')
   const [address, setAddress] = useState('')
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null)
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null)
@@ -25,6 +26,7 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
   const mapInitedRef = useRef(false)
 
   useEffect(() => {
+    setInstructions(localStorage.getItem('fp_instructions') ?? '')
     const c = getCart()
     if (!c.restaurantId || Object.keys(c.items).length === 0) {
       router.replace('/cart')
@@ -36,6 +38,7 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
     if (!pending && error?.startsWith('ok:')) {
       const orderId = error.slice(3)
       clearCart()
+      localStorage.removeItem('fp_instructions')
       router.replace(`/orders?new=${orderId}`)
     }
   }, [pending, error, router])
@@ -166,6 +169,7 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
         <input type="hidden" name="delivery_address_text" value={address} />
         <input type="hidden" name="delivery_lat" value={deliveryLat ?? ''} />
         <input type="hidden" name="delivery_lng" value={deliveryLng ?? ''} />
+        <input type="hidden" name="special_instructions" value={instructions} />
 
         {/* Wallet balance */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">

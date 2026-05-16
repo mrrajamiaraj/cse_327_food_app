@@ -13,16 +13,15 @@ interface RestaurantPin {
 
 export default function RestaurantMap({ restaurants }: { restaurants: RestaurantPin[] }) {
   const mapRef = useRef<HTMLDivElement>(null)
+  const mapInstanceRef = useRef<google.maps.Map | null>(null)
+  const userMarkerRef = useRef<google.maps.Marker | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [locating, setLocating] = useState(false)
 
   useEffect(() => {
     if (!mapRef.current) return
 
-    const loader = new Loader({
-      apiKey: MAPS_CONFIG.apiKey,
-      version: 'beta',
-    })
-
+    const loader = new Loader({ apiKey: MAPS_CONFIG.apiKey, version: 'beta' })
     let infoWindow: google.maps.InfoWindow
 
     loader.load().then(() => {
@@ -31,7 +30,7 @@ export default function RestaurantMap({ restaurants }: { restaurants: Restaurant
         zoom: MAPS_CONFIG.defaultZoom,
         styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }],
       })
-
+      mapInstanceRef.current = map
       infoWindow = new google.maps.InfoWindow()
 
       restaurants.forEach((r) => {
@@ -48,7 +47,6 @@ export default function RestaurantMap({ restaurants }: { restaurants: Restaurant
             strokeWeight: 2,
           },
         })
-
         marker.addListener('click', () => {
           infoWindow.setContent(`
             <div style="padding:8px;min-width:140px">
@@ -62,6 +60,35 @@ export default function RestaurantMap({ restaurants }: { restaurants: Restaurant
           infoWindow.open(map, marker)
         })
       })
+
+      // Auto-locate user on mount
+      if (navigator.geolocation) {
+        setLocating(true)
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude: lat, longitude: lng } = pos.coords
+            map.setCenter({ lat, lng })
+            map.setZoom(14)
+            userMarkerRef.current = new google.maps.Marker({
+              position: { lat, lng },
+              map,
+              title: 'You are here',
+              icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: '#4285F4',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 2,
+              },
+              zIndex: 10,
+            })
+            setLocating(false)
+          },
+          () => setLocating(false),
+          { timeout: 8000 }
+        )
+      }
     }).catch((e: Error) => setError(e.message))
 
     return () => { infoWindow?.close() }
@@ -73,5 +100,14 @@ export default function RestaurantMap({ restaurants }: { restaurants: Restaurant
     </div>
   )
 
-  return <div ref={mapRef} className="w-full h-48 rounded-2xl overflow-hidden border border-gray-100" />
+  return (
+    <div className="relative">
+      <div ref={mapRef} className="w-full h-48 rounded-2xl overflow-hidden border border-gray-100" />
+      {locating && (
+        <div className="absolute bottom-2 left-2 bg-white/90 text-xs text-gray-500 px-2 py-1 rounded-lg shadow-sm">
+          Locating you…
+        </div>
+      )}
+    </div>
+  )
 }

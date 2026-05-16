@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { acceptOrder } from '@/lib/actions/rider'
 import Link from 'next/link'
 import type { Database } from '@/types/database.types'
+import AdminWarningBanner from '@/components/shared/AdminWarningBanner'
 
 type OrderStatus = Database['public']['Enums']['order_status']
 
@@ -32,6 +33,12 @@ export default async function RiderDashboardPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('admin_warning')
+    .eq('id', user!.id)
+    .single()
 
   // Active order assigned to this rider
   const { data: activeOrder } = await supabase
@@ -74,6 +81,10 @@ export default async function RiderDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {profile?.admin_warning && (
+        <AdminWarningBanner message={profile.admin_warning} />
+      )}
+
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Rider Dashboard</h1>
         <div className="text-sm font-semibold px-3 py-1.5 rounded-lg bg-green-50 text-green-700">

@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude Code
+.claude/
+
+# Supabase local
+supabase/.temp/
+
+# Project resources (images, figma screenshots)
+resource/
+files.zip
+
+# Backup files
+*.original.md

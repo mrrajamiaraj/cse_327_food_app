@@ -47,13 +47,13 @@ export default async function AdminUsersPage() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {(users ?? []).map((u) => (
-              <tr key={u.id} className="hover:bg-gray-50 transition-colors">
+              <tr key={u.id} className="hover:bg-gray-50 transition-colors align-middle">
                 <td className="px-4 py-3 font-medium text-gray-800">{u.full_name}</td>
                 <td className="px-4 py-3 text-gray-600">{u.phone ?? '—'}</td>
                 <td className="px-4 py-3 text-gray-600">৳{(balanceMap[u.id] ?? 0).toFixed(0)}</td>
                 <td className="px-4 py-3 text-gray-400">{new Date(u.created_at).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap gap-1">
                     {u.is_suspended
                       ? <span className="text-xs px-2 py-0.5 rounded-full w-fit font-medium bg-red-100 text-red-600">Suspended</span>
                       : <span className="text-xs px-2 py-0.5 rounded-full w-fit font-medium bg-green-100 text-green-700">Active</span>

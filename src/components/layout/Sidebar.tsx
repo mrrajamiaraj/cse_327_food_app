@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import {
@@ -98,17 +99,18 @@ function SidebarInner({
           collapsed ? 'justify-center' : ''
         }`}
       >
-        {!collapsed ? (
+        <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-white/20">
+          <Image src="/logo-cropped.png" alt="Food Lagbe" width={32} height={32} className="w-full h-full object-contain" />
+        </div>
+        {!collapsed && (
           <div>
-            <span className="text-white font-bold text-lg leading-none">
-              foodpanda
+            <span className="text-white font-bold text-base leading-none">
+              Food Lagbe
             </span>
             <p className="text-white/60 text-[10px] uppercase tracking-widest mt-0.5">
               {portalLabel}
             </p>
           </div>
-        ) : (
-          <span className="text-white font-bold text-lg">fp</span>
         )}
       </div>
 

@@ -36,11 +36,21 @@ export default function RestaurantClient({
   menuItems: MenuItem[]
 }) {
   const [added, setAdded] = useState<Record<string, boolean>>({})
-  const [diffRestaurant, setDiffRestaurant] = useState(false)
+  const [search, setSearch] = useState('')
   const router = useRouter()
 
+  const query = search.trim().toLowerCase()
+  const filteredItems = query
+    ? menuItems.filter(
+        (i) =>
+          i.name.toLowerCase().includes(query) ||
+          (i.description ?? '').toLowerCase().includes(query) ||
+          (i.category ?? '').toLowerCase().includes(query)
+      )
+    : menuItems
+
   const categories = Array.from(
-    new Set(menuItems.map((i) => i.category ?? 'Other'))
+    new Set(filteredItems.map((i) => i.category ?? 'Other'))
   ).sort()
 
   function handleAdd(item: MenuItem) {
@@ -48,7 +58,6 @@ export default function RestaurantClient({
     // Warn if switching restaurant
     if (cart.restaurantId && cart.restaurantId !== restaurant.id) {
       if (!confirm('Your cart has items from another restaurant. Clear it and add this item?')) return
-      setDiffRestaurant(false)
     }
     addToCart({
       id: item.id,
@@ -120,6 +129,26 @@ export default function RestaurantClient({
         </div>
       )}
 
+      {/* Search */}
+      <div className="relative mb-6">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">🔍</span>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search menu…"
+          className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm outline-none focus:border-[#D70F64] focus:ring-2 focus:ring-[#D70F64]/20 transition"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-lg leading-none"
+          >
+            ×
+          </button>
+        )}
+      </div>
+
       {/* View cart floating button */}
       <div className="fixed bottom-20 sm:bottom-6 right-4 z-30">
         <button
@@ -132,10 +161,12 @@ export default function RestaurantClient({
       </div>
 
       {/* Menu by category */}
-      {menuItems.length === 0 ? (
+      {filteredItems.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
-          <p className="text-3xl mb-2">📋</p>
-          <p className="text-sm">No menu items available.</p>
+          <p className="text-3xl mb-2">{menuItems.length === 0 ? '📋' : '🔍'}</p>
+          <p className="text-sm">
+            {menuItems.length === 0 ? 'No menu items available.' : `No items match "${search}"`}
+          </p>
         </div>
       ) : (
         <div className="space-y-8">
@@ -145,7 +176,7 @@ export default function RestaurantClient({
                 {cat}
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
-                {menuItems
+                {filteredItems
                   .filter((i) => (i.category ?? 'Other') === cat)
                   .map((item) => (
                     <div

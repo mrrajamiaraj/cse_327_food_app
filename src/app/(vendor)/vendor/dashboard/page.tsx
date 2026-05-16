@@ -1,12 +1,21 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { toggleRestaurantOpen } from '@/lib/actions/vendor'
+import AdminWarningBanner from '@/components/shared/AdminWarningBanner'
+import CashoutModal from '@/components/shared/CashoutModal'
+import VendorAnalytics from './VendorAnalytics'
 
 export default async function VendorDashboardPage() {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('admin_warning')
+    .eq('id', user!.id)
+    .single()
 
   const { data: restaurant } = await supabase
     .from('restaurants')
@@ -43,12 +52,45 @@ export default async function VendorDashboardPage() {
     0
   )
 
+  // Available cashout balance
+  const { data: vendorPayouts } = await supabase
+    .from('payouts')
+    .select('net_amount')
+    .eq('recipient_id', user!.id)
+    .eq('recipient_type', 'restaurant')
+
+  const { data: vendorCashouts } = await supabase
+    .from('cashouts')
+    .select('amount')
+    .eq('recipient_id', user!.id)
+    .eq('status', 'completed')
+
+  const totalEarned = (vendorPayouts ?? []).reduce((s, p) => s + p.net_amount, 0)
+  const totalCashedOut = (vendorCashouts ?? []).reduce((s, c) => s + Number(c.amount), 0)
+  const availableBalance = Math.max(0, totalEarned - totalCashedOut)
+
   const { count: menuCount } = restaurant
     ? await supabase
         .from('menu_items')
         .select('*', { count: 'exact', head: true })
         .eq('restaurant_id', restaurant.id)
     : { count: 0 }
+
+  // Analytics data
+  const { data: allOrders } = restaurant
+    ? await supabase
+        .from('orders')
+        .select('id, status, total_amount, subtotal, created_at')
+        .eq('restaurant_id', restaurant.id)
+    : { data: [] }
+
+  const { data: orderItems } = restaurant
+    ? await supabase
+        .from('order_items')
+        .select('name, quantity, price, order_id, orders!inner(restaurant_id, status)')
+        .eq('orders.restaurant_id', restaurant.id)
+        .eq('orders.status', 'delivered')
+    : { data: [] }
 
   if (!restaurant) {
     return (
@@ -82,6 +124,10 @@ export default async function VendorDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {profile?.admin_warning && (
+        <AdminWarningBanner message={profile.admin_warning} />
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -141,6 +187,23 @@ export default async function VendorDashboardPage() {
           </div>
         ))}
       </div>
+
+      {/* Cashout */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5 flex items-center justify-between">
+        <div>
+          <p className="text-xs text-gray-500 mb-0.5">Available to Cashout</p>
+          <p className="text-2xl font-bold text-gray-900">৳{availableBalance.toFixed(0)}</p>
+          <p className="text-xs text-gray-400 mt-0.5">Total earned minus previous cashouts</p>
+        </div>
+        <CashoutModal availableBalance={availableBalance} recipientType="restaurant_owner">
+          <span className="px-5 py-2.5 rounded-lg text-white text-sm font-semibold hover:opacity-90 transition cursor-pointer" style={{ backgroundColor: '#D70F64' }}>
+            Cashout
+          </span>
+        </CashoutModal>
+      </div>
+
+      {/* Analytics */}
+      <VendorAnalytics orders={allOrders ?? []} orderItems={orderItems ?? []} />
 
       {/* Recent orders */}
       <div className="bg-white rounded-xl border border-gray-200">

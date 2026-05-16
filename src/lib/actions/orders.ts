@@ -24,13 +24,14 @@ export async function placeOrder(
   } = await supabase.auth.getUser()
   if (!user) return 'Not authenticated'
 
-  const restaurantId = formData.get('restaurant_id') as string
+  const restaurantId        = formData.get('restaurant_id') as string
   const deliveryAddressText = formData.get('delivery_address_text') as string
-  const itemsJson = formData.get('items') as string
-  const deliveryLatRaw = formData.get('delivery_lat') as string
-  const deliveryLngRaw = formData.get('delivery_lng') as string
-  const deliveryLat = deliveryLatRaw ? parseFloat(deliveryLatRaw) : null
-  const deliveryLng = deliveryLngRaw ? parseFloat(deliveryLngRaw) : null
+  const itemsJson           = formData.get('items') as string
+  const deliveryLatRaw      = formData.get('delivery_lat') as string
+  const deliveryLngRaw      = formData.get('delivery_lng') as string
+  const deliveryLat         = deliveryLatRaw ? parseFloat(deliveryLatRaw) : null
+  const deliveryLng         = deliveryLngRaw ? parseFloat(deliveryLngRaw) : null
+  const specialInstructions = (formData.get('special_instructions') as string)?.trim() || null
 
   if (!restaurantId) return 'Missing restaurant'
   if (!deliveryAddressText?.trim()) return 'Enter delivery address'
@@ -83,6 +84,7 @@ export async function placeOrder(
       delivery_address_text: deliveryAddressText,
       delivery_lat: deliveryLat,
       delivery_lng: deliveryLng,
+      special_instructions: specialInstructions,
       status: 'paid',
     })
     .select('id')

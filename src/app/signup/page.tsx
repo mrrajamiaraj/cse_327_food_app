@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { signUp } from '@/lib/actions/auth'
 
 const ROLE_OPTIONS = [
@@ -17,9 +18,12 @@ export default function SignupPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
         <div className="mb-8 text-center">
-          <span className="text-3xl font-bold" style={{ color: '#D70F64' }}>
-            foodpanda
-          </span>
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 border border-gray-100">
+              <Image src="/logo-cropped.png" alt="Food Lagbe" width={40} height={40} className="w-full h-full object-contain" />
+            </div>
+            <span className="text-2xl font-semibold tracking-tight text-gray-800">Food Lagbe</span>
+          </div>
           <p className="mt-2 text-gray-500 text-sm">Create your account</p>
         </div>
 

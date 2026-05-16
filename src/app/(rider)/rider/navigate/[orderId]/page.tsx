@@ -33,7 +33,7 @@ export default async function RiderNavigatePage({
     .select(`
       id, status, subtotal, delivery_fee, total_amount,
       delivery_address_text, delivery_lat, delivery_lng,
-      special_instructions, created_at, delivered_at,
+      special_instructions, created_at, accepted_at, delivered_at,
       restaurants ( name, address, lat, lng ),
       order_items ( name, quantity, price )
     `)
@@ -130,6 +130,17 @@ export default async function RiderNavigatePage({
         </div>
       </div>
 
+      {/* Order status timeline */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <h2 className="font-semibold text-gray-700 mb-4">Order Timeline</h2>
+        <OrderTimeline
+          status={status}
+          createdAt={order.created_at}
+          acceptedAt={(order as { accepted_at?: string | null }).accepted_at ?? null}
+          deliveredAt={order.delivered_at ?? null}
+        />
+      </div>
+
       {/* Action buttons */}
       <div className="space-y-3">
         {canMarkPickedUp && (
@@ -170,6 +181,81 @@ export default async function RiderNavigatePage({
           </form>
         )}
       </div>
+    </div>
+  )
+}
+
+function OrderTimeline({
+  status,
+  createdAt,
+  acceptedAt,
+  deliveredAt,
+}: {
+  status: OrderStatus
+  createdAt: string
+  acceptedAt: string | null
+  deliveredAt: string | null
+}) {
+  const ORDER_STEPS: { key: OrderStatus; label: string; icon: string }[] = [
+    { key: 'paid',             label: 'Order Accepted',   icon: '✅' },
+    { key: 'accepted',         label: 'Order Prepared',   icon: '🍳' },
+    { key: 'ready_for_pickup', label: 'Ready for Pickup', icon: '📦' },
+    { key: 'out_for_delivery', label: 'On the Way',       icon: '🛵' },
+    { key: 'delivered',        label: 'Delivered',        icon: '🎉' },
+  ]
+
+  const STATUS_ORDER: OrderStatus[] = [
+    'pending_payment', 'paid', 'accepted', 'preparing',
+    'ready_for_pickup', 'out_for_delivery', 'delivered',
+  ]
+  const currentIdx = STATUS_ORDER.indexOf(status)
+
+  function getTimestamp(stepKey: OrderStatus): string | null {
+    if (stepKey === 'paid') return createdAt
+    if (stepKey === 'out_for_delivery') return acceptedAt
+    if (stepKey === 'delivered') return deliveredAt
+    return null
+  }
+
+  return (
+    <div className="space-y-0">
+      {ORDER_STEPS.map((step, i) => {
+        const stepIdx = STATUS_ORDER.indexOf(step.key)
+        const done    = stepIdx <= currentIdx
+        const active  = stepIdx === currentIdx
+        const ts      = getTimestamp(step.key)
+        const isLast  = i === ORDER_STEPS.length - 1
+
+        return (
+          <div key={step.key} className="flex gap-3">
+            {/* Dot + line */}
+            <div className="flex flex-col items-center">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0 border-2 transition-colors ${
+                done
+                  ? 'border-[#D70F64] bg-[#D70F64] text-white'
+                  : 'border-gray-200 bg-white text-gray-300'
+              } ${active ? 'ring-4 ring-[#D70F64]/20' : ''}`}>
+                {done ? step.icon : <span className="w-2 h-2 rounded-full bg-gray-300 block" />}
+              </div>
+              {!isLast && (
+                <div className={`w-0.5 flex-1 my-1 min-h-[20px] ${done ? 'bg-[#D70F64]' : 'bg-gray-200'}`} />
+              )}
+            </div>
+
+            {/* Label */}
+            <div className={`pb-4 ${isLast ? '' : ''}`}>
+              <p className={`text-sm font-semibold leading-8 ${done ? 'text-gray-900' : 'text-gray-400'}`}>
+                {step.label}
+              </p>
+              {ts && done && (
+                <p className="text-xs text-gray-400 -mt-1 mb-1">
+                  {new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
+              )}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

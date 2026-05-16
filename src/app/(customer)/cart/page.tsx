@@ -5,13 +5,22 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { getCart, setQty, clearCart, cartTotals, type CartState } from '@/lib/cart'
 
+const INSTRUCTIONS_KEY = 'fp_instructions'
+
 export default function CartPage() {
-  const [cart, setCart] = useState<CartState>({ items: {}, restaurantId: null })
+  const [cart, setCart]                 = useState<CartState>({ items: {}, restaurantId: null })
+  const [instructions, setInstructions] = useState('')
   const router = useRouter()
 
   useEffect(() => {
     setCart(getCart())
+    setInstructions(localStorage.getItem(INSTRUCTIONS_KEY) ?? '')
   }, [])
+
+  function handleInstructions(val: string) {
+    setInstructions(val)
+    localStorage.setItem(INSTRUCTIONS_KEY, val)
+  }
 
   const itemList = Object.values(cart.items)
   const { subtotal, deliveryFee, total } = cartTotals(cart.items)
@@ -21,7 +30,11 @@ export default function CartPage() {
   }
 
   function handleClear() {
-    if (confirm('Clear cart?')) setCart(clearCart())
+    if (confirm('Clear cart?')) {
+      setCart(clearCart())
+      setInstructions('')
+      localStorage.removeItem(INSTRUCTIONS_KEY)
+    }
   }
 
   if (itemList.length === 0) {
@@ -65,15 +78,13 @@ export default function CartPage() {
       )}
 
       {/* Items */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm mb-4 divide-y divide-gray-100">
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm mb-3 divide-y divide-gray-100">
         {itemList.map((item) => (
           <div key={item.id} className="flex items-center gap-3 px-4 py-3">
             <div className="flex-1 min-w-0">
               <p className="font-medium text-gray-800 truncate">{item.name}</p>
               <p className="text-xs text-gray-400 mt-0.5">৳{item.price} each</p>
             </div>
-
-            {/* Qty controls */}
             <div className="flex items-center gap-2">
               <button
                 onClick={() => handleQty(item.id, item.qty - 1)}
@@ -89,12 +100,39 @@ export default function CartPage() {
                 +
               </button>
             </div>
-
             <p className="w-16 text-right font-semibold text-sm text-gray-800">
               ৳{(item.price * item.qty).toFixed(0)}
             </p>
           </div>
         ))}
+      </div>
+
+      {/* Add more items */}
+      {cart.restaurantId && (
+        <Link
+          href={`/restaurant/${cart.restaurantId}`}
+          className="flex items-center gap-2 text-sm font-medium mb-4 px-1"
+          style={{ color: '#D70F64' }}
+        >
+          <span className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-base leading-none font-bold flex-shrink-0" style={{ borderColor: '#D70F64' }}>+</span>
+          Add more items
+        </Link>
+      )}
+
+      {/* Special instructions */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 mb-4">
+        <label className="block text-sm font-semibold text-gray-800 mb-2">
+          Special Instructions <span className="text-xs font-normal text-gray-400">(optional)</span>
+        </label>
+        <textarea
+          value={instructions}
+          onChange={(e) => handleInstructions(e.target.value)}
+          rows={3}
+          maxLength={300}
+          placeholder="e.g. Extra sauce please, no onions, ring the bell…"
+          className="w-full text-sm rounded-lg border border-gray-200 px-3 py-2 outline-none focus:border-[#D70F64] focus:ring-2 focus:ring-[#D70F64]/10 transition resize-none"
+        />
+        <p className="text-xs text-gray-400 mt-1 text-right">{instructions.length}/300</p>
       </div>
 
       {/* Totals */}
