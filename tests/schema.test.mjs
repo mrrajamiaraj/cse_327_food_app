@@ -233,6 +233,19 @@ test("nobody can report a person who was not on their finished order", async () 
   await assert.rejects(report(CUSTOMER, open, "customer", OWNER, "restaurant"), /row-level security/);
 });
 
+const review = (from, orderId, shop = SHOP) =>
+  as(from, "insert into reviews (order_id, customer_id, restaurant_id, rating) values ($1, $2, $3, 5)", [orderId, from, shop]);
+
+test("a review needs the customer's own delivered order from that restaurant", async () => {
+  const orderId = await deliveredOrder();
+  await assert.rejects(review(OTHER, orderId), /row-level security/);
+  await assert.rejects(review(CUSTOMER, orderId, SHOP2), /row-level security/);
+  await root("update wallets set balance = 1000 where user_id = $1", [CUSTOMER]);
+  await assert.rejects(review(CUSTOMER, await order(CUSTOMER, [line(BIRYANI, 1)])), /row-level security/);
+  await review(CUSTOMER, orderId);
+  assert.equal((await root("select total_reviews from restaurants where id = $1", [SHOP]))[0].total_reviews, 1);
+});
+
 test("signed-out visitors can call none of the money functions", async () => {
   await assert.rejects(as(null, "select top_up_wallet(500, '4444')"), /permission denied/);
   await assert.rejects(as(null, "select complete_delivery($1)", [id(1)]), /permission denied/);
