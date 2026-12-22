@@ -455,9 +455,19 @@ create policy "Reviews are public"
   on reviews for select
   using (true);
 
+-- order_id is unique, so without the order check a stranger could also use up someone's only review
 create policy "Customer creates review"
   on reviews for insert
-  with check (customer_id = auth.uid());
+  with check (
+    customer_id = auth.uid()
+    and exists (
+      select 1 from orders o
+      where o.id = order_id
+        and o.customer_id = auth.uid()
+        and o.restaurant_id = reviews.restaurant_id
+        and o.status = 'delivered'
+    )
+  );
 
 -- ---- RIDER LOCATIONS ----
 create policy "Rider manages own location"
