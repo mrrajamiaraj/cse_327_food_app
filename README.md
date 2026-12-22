@@ -441,7 +441,7 @@ src/
 ## Tests
 
 ```bash
-npm test          # 22 tests
+npm test          # 33 tests
 npm run typecheck
 ```
 

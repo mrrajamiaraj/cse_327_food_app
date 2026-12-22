@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useLocationPermission } from '@/hooks/useLocationPermission'
 import { useRiderLocation } from '@/hooks/useRiderLocation'
 import RiderNavigateMap from '@/components/maps/RiderNavigateMap'
 
@@ -11,26 +11,9 @@ interface Props {
 }
 
 export default function NavigateClient({ userId, origin, destination }: Props) {
-  const [geoStatus, setGeoStatus] = useState<'pending' | 'active' | 'denied' | 'unavailable'>('pending')
+  const geoStatus = useLocationPermission()
 
   useRiderLocation(userId)
-
-  useEffect(() => {
-    if (!navigator.geolocation) {
-      setGeoStatus('unavailable')
-      return
-    }
-    navigator.permissions.query({ name: 'geolocation' }).then((result) => {
-      if (result.state === 'granted') setGeoStatus('active')
-      else if (result.state === 'denied') setGeoStatus('denied')
-      else setGeoStatus('pending')
-
-      result.onchange = () => {
-        if (result.state === 'granted') setGeoStatus('active')
-        else if (result.state === 'denied') setGeoStatus('denied')
-      }
-    })
-  }, [])
 
   const geoBar = (
     <div className={`text-xs px-3 py-2 rounded-lg flex items-center gap-2 ${

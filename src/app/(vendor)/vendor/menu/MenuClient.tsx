@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { useState, useActionState, useEffect } from 'react'
 import {
   addMenuItem,
@@ -137,13 +138,7 @@ function ItemForm({
   )
 }
 
-export default function MenuClient({
-  items,
-  restaurantId,
-}: {
-  items: MenuItem[]
-  restaurantId: string
-}) {
+export default function MenuClient({ items }: { items: MenuItem[] }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
 
@@ -201,9 +196,11 @@ export default function MenuClient({
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex gap-3 flex-1 min-w-0">
                           {item.image_url && (
-                            <img
+                            <Image
                               src={item.image_url}
                               alt={item.name}
+                              width={56}
+                              height={56}
                               className="w-14 h-14 rounded-lg object-cover flex-shrink-0 border border-gray-100"
                             />
                           )}

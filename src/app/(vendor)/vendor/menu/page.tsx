@@ -31,7 +31,7 @@ export default async function VendorMenuPage() {
         <h1 className="text-2xl font-bold text-gray-900">Menu</h1>
         <p className="text-sm text-gray-500">{restaurant.name}</p>
       </div>
-      <MenuClient items={items ?? []} restaurantId={restaurant.id} />
+      <MenuClient items={items ?? []} />
     </div>
   )
 }

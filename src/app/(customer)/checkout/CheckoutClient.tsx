@@ -1,15 +1,16 @@
 'use client'
 
-import { useState, useEffect, useActionState, useRef } from 'react'
+import { useState, useEffect, useActionState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader } from '@googlemaps/js-api-loader'
-import { getCart, cartTotals, clearCart, type CartState } from '@/lib/cart'
+import { useCart, useStored } from '@/hooks/useCart'
+import { getCart, cartTotals, clearCart, writeStored, INSTRUCTIONS_KEY } from '@/lib/cart'
 import { placeOrder } from '@/lib/actions/orders'
 import { MAPS_CONFIG } from '@/lib/maps/google'
 
 export default function CheckoutClient({ walletBalance }: { walletBalance: number }) {
-  const [cart, setCart]                     = useState<CartState>({ items: {}, restaurantId: null })
-  const [instructions, setInstructions]     = useState('')
+  const cart = useCart()
+  const instructions = useStored(INSTRUCTIONS_KEY) ?? ''
   const [address, setAddress] = useState('')
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null)
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null)
@@ -26,22 +27,47 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
   const mapInitedRef = useRef(false)
 
   useEffect(() => {
-    setInstructions(localStorage.getItem('fp_instructions') ?? '')
-    const c = getCart()
-    if (!c.restaurantId || Object.keys(c.items).length === 0) {
-      router.replace('/cart')
-    }
-    setCart(c)
+    // Read directly: on the first render useCart() has not seen the browser's storage yet.
+    const { restaurantId, items } = getCart()
+    if (!restaurantId || Object.keys(items).length === 0) router.replace('/cart')
   }, [router])
 
   useEffect(() => {
     if (!pending && error?.startsWith('ok:')) {
       const orderId = error.slice(3)
       clearCart()
-      localStorage.removeItem('fp_instructions')
+      writeStored(INSTRUCTIONS_KEY, null)
       router.replace(`/orders?new=${orderId}`)
     }
   }, [pending, error, router])
+
+  const placeMarkerAt = useCallback((map: google.maps.Map, lat: number, lng: number) => {
+    const pos = { lat, lng }
+    const icon = {
+      path: google.maps.SymbolPath.CIRCLE,
+      scale: 10,
+      fillColor: '#D70F64',
+      fillOpacity: 1,
+      strokeColor: '#ffffff',
+      strokeWeight: 2,
+    }
+    if (markerRef.current) {
+      markerRef.current.setPosition(pos)
+    } else {
+      markerRef.current = new google.maps.Marker({ position: pos, map, draggable: true, icon })
+      markerRef.current.addListener('dragend', () => {
+        const p = markerRef.current!.getPosition()
+        if (!p) return
+        setDeliveryLat(p.lat())
+        setDeliveryLng(p.lng())
+      })
+    }
+    map.panTo(pos)
+    map.setZoom(16)
+    setDeliveryLat(lat)
+    setDeliveryLng(lng)
+    setHasPin(true)
+  }, [])
 
   useEffect(() => {
     if (!inputRef.current || !mapRef.current) return
@@ -81,38 +107,9 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
         placeMarkerAt(map, newLat, newLng)
       })
     })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart.restaurantId])
+  }, [cart.restaurantId, placeMarkerAt])
 
-  function placeMarkerAt(map: google.maps.Map, lat: number, lng: number) {
-    const pos = { lat, lng }
-    const icon = {
-      path: google.maps.SymbolPath.CIRCLE,
-      scale: 10,
-      fillColor: '#D70F64',
-      fillOpacity: 1,
-      strokeColor: '#ffffff',
-      strokeWeight: 2,
-    }
-    if (markerRef.current) {
-      markerRef.current.setPosition(pos)
-    } else {
-      markerRef.current = new google.maps.Marker({ position: pos, map, draggable: true, icon })
-      markerRef.current.addListener('dragend', () => {
-        const p = markerRef.current!.getPosition()
-        if (!p) return
-        setDeliveryLat(p.lat())
-        setDeliveryLng(p.lng())
-      })
-    }
-    map.panTo(pos)
-    map.setZoom(16)
-    setDeliveryLat(lat)
-    setDeliveryLng(lng)
-    setHasPin(true)
-  }
-
-  function useMyLocation() {
+  function shareLocation() {
     if (!navigator.geolocation) return
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
@@ -191,7 +188,7 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
             <label className="block text-sm font-medium text-gray-700">Delivery Address</label>
             <button
               type="button"
-              onClick={useMyLocation}
+              onClick={shareLocation}
               disabled={locating}
               className="text-xs font-medium flex items-center gap-1 disabled:opacity-50"
               style={{ color: '#D70F64' }}
