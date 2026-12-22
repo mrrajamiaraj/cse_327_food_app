@@ -32,7 +32,8 @@ export async function fileReport(formData: FormData): Promise<string | null> {
   })
 
   if (error) {
-    if (error.code === '23505') return 'Already reported this order'
+    if (error.code === '23505') return 'You already reported them for this order'
+    if (error.code === '42501') return 'You can only report people on your own delivered or cancelled orders'
     return error.message
   }
 

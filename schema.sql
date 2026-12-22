@@ -253,8 +253,8 @@ create table reports (
   admin_note     text,
   created_at     timestamptz not null default now(),
   reviewed_at    timestamptz,
-  -- one report per order per reporter
-  unique(order_id, reporter_id)
+  -- one report per person on the order: a customer can report the restaurant and the rider
+  unique(order_id, reporter_id, target_id)
 );
 
 create table reviews (
@@ -425,9 +425,30 @@ create policy "Reporter sees own reports"
   on reports for select
   using (reporter_id = auth.uid());
 
+-- Five reports suspend an account (8b), so a report has to be about someone on a finished order
+-- the reporter took part in. The status must be the default: only an admin can settle a report.
 create policy "Reporter creates report"
   on reports for insert
-  with check (reporter_id = auth.uid());
+  with check (
+    reporter_id = auth.uid()
+    and target_id <> auth.uid()
+    and status = 'pending'
+    and exists (
+      select 1
+      from orders o join restaurants r on r.id = o.restaurant_id
+      where o.id = order_id
+        and o.status in ('delivered', 'cancelled')
+        and case reporter_type
+          when 'customer' then o.customer_id = auth.uid()
+          when 'restaurant' then r.owner_id = auth.uid()
+        end
+        and case target_type
+          when 'customer' then o.customer_id = target_id
+          when 'restaurant' then r.owner_id = target_id
+          when 'rider' then o.rider_id = target_id
+        end
+    )
+  );
 
 -- ---- REVIEWS ----
 create policy "Reviews are public"
