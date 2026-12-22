@@ -46,6 +46,23 @@ async function orderReadyForPickup() {
   return orderId;
 }
 
+async function deliveredOrder() {
+  await root("update wallets set balance = 1000 where user_id = $1", [CUSTOMER]);
+  const orderId = await orderReadyForPickup();
+  await as(RIDER, "select accept_delivery($1)", [orderId]);
+  await as(RIDER, "select complete_delivery($1)", [orderId]);
+  return orderId;
+}
+
+const report = (from, orderId, reporterType, target, targetType, extra = {}) => {
+  const row = { order_id: orderId, reporter_id: from, reporter_type: reporterType,
+    target_id: target, target_type: targetType, reason: "other", ...extra };
+  const keys = Object.keys(row);
+  return as(from, `insert into reports (${keys}) values (${keys.map((_, i) => `$${i + 1}`)})`, Object.values(row));
+};
+const suspended = async (user) =>
+  (await root("select is_suspended from profiles where id = $1", [user]))[0].is_suspended;
+
 before(async () => {
   db = new PGlite();
   await db.exec(SUPABASE);
@@ -180,12 +197,40 @@ test("an admin can approve, warn and see everything they need", async () => {
 
 test("five reports in a week still suspend an account", async () => {
   for (let n = 0; n < 5; n++) {
-    await root("update wallets set balance = 1000 where user_id = $1", [CUSTOMER]);
-    const orderId = await order(CUSTOMER, [line(BIRYANI, 1)]);
-    await as(CUSTOMER, `insert into reports (order_id, reporter_id, reporter_type, target_id, target_type, reason)
-      values ($1, '${CUSTOMER}', 'customer', '${OWNER}', 'restaurant', 'other')`, [orderId]);
+    assert.equal(await suspended(OWNER), false);
+    await report(CUSTOMER, await deliveredOrder(), "customer", OWNER, "restaurant");
   }
-  assert.equal((await root("select is_suspended from profiles where id = $1", [OWNER]))[0].is_suspended, true);
+  assert.equal(await suspended(OWNER), true);
+});
+
+test("reports an admin dismissed do not count towards a suspension", async () => {
+  for (let n = 0; n < 4; n++) await report(CUSTOMER, await deliveredOrder(), "customer", OWNER, "restaurant");
+  await as(ADMIN, "update reports set status = 'dismissed'");
+  await report(CUSTOMER, await deliveredOrder(), "customer", OWNER, "restaurant");
+  assert.equal(await suspended(OWNER), false);
+});
+
+test("a customer can report both the restaurant and the rider, once each", async () => {
+  const orderId = await deliveredOrder();
+  await report(CUSTOMER, orderId, "customer", OWNER, "restaurant");
+  await report(CUSTOMER, orderId, "customer", RIDER, "rider");
+  await report(OWNER, orderId, "restaurant", CUSTOMER, "customer");
+  await assert.rejects(report(CUSTOMER, orderId, "customer", RIDER, "rider"), /duplicate key/);
+});
+
+test("nobody can report a person who was not on their finished order", async () => {
+  const orderId = await deliveredOrder();
+  for (const [why, ...args] of [
+    ["a stranger to the order", CUSTOMER, orderId, "customer", ADMIN, "customer"],
+    ["another rider", CUSTOMER, orderId, "customer", RIDER2, "rider"],
+    ["someone else's order", OTHER, orderId, "customer", OWNER, "restaurant"],
+    ["the wrong role", CUSTOMER, orderId, "restaurant", RIDER, "rider"],
+    ["themselves", CUSTOMER, orderId, "customer", CUSTOMER, "customer"],
+    ["already settled", CUSTOMER, orderId, "customer", OWNER, "restaurant", { status: "actioned" }],
+  ]) await assert.rejects(report(...args), /row-level security/, why);
+  await root("update wallets set balance = 1000 where user_id = $1", [CUSTOMER]);
+  const open = await order(CUSTOMER, [line(BIRYANI, 1)]);
+  await assert.rejects(report(CUSTOMER, open, "customer", OWNER, "restaurant"), /row-level security/);
 });
 
 test("signed-out visitors can call none of the money functions", async () => {
