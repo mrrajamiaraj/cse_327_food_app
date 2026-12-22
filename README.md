@@ -1,6 +1,20 @@
-# Food Lagbe 🛵
+# Food Lagbe
 
-A full-stack food delivery web application built as a university project. Inspired by Foodpanda Bangladesh, with 4 separate portals: Customer, Vendor, Rider, and Admin.
+[![CI](https://github.com/mrrajamiaraj/cse_327_food_app/actions/workflows/ci.yml/badge.svg)](https://github.com/mrrajamiaraj/cse_327_food_app/actions/workflows/ci.yml)
+
+A food delivery web app with four portals: customer, restaurant, rider and admin. Customers order from nearby restaurants and follow the rider on a live map; the payment is held until delivery, then split between the restaurant, the rider and the platform. Built for CSE 327 (Software Engineering) at North South University, inspired by Foodpanda Bangladesh. All payments are simulated.
+
+```mermaid
+flowchart LR
+    C[Customer] -->|place_order| DB[(Supabase Postgres)]
+    V[Restaurant] -->|advance_order| DB
+    R[Rider] -->|accept and complete| DB
+    A[Admin] -->|approve, suspend| DB
+    DB -->|Realtime: orders, rider position| C
+    DB -->|Realtime| V
+```
+
+Prices, balances and payouts are worked out inside Postgres functions, never in the browser. Each one either finishes completely or changes nothing, and row level security stops anyone from editing those tables directly.
 
 ---
 
@@ -25,7 +39,7 @@ A full-stack food delivery web application built as a university project. Inspir
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.18 or newer
 - A Supabase project (free tier works)
 - Google Maps API key with Maps JS, Places, and Directions APIs enabled
 - OpenAI API key (for customer chatbot)
@@ -33,8 +47,8 @@ A full-stack food delivery web application built as a university project. Inspir
 ### 1. Clone and install
 
 ```bash
-git clone <repo-url>
-cd foodpanda-clone
+git clone https://github.com/mrrajamiaraj/cse_327_food_app.git
+cd cse_327_food_app
 npm install
 ```
 
@@ -46,25 +60,22 @@ Create `.env.local` in the project root:
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 # Google Maps (restrict to your domain in GCP Console)
 NEXT_PUBLIC_GOOGLE_MAPS_KEY=your-google-maps-api-key
 
 # OpenAI (for AI chatbot)
 OPENAI_API_KEY=sk-...
-
-# App config
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_DELIVERY_FEE=40
-NEXT_PUBLIC_MIN_ORDER=100
-NEXT_PUBLIC_PLATFORM_ORDER_CUT=0.15
-NEXT_PUBLIC_PLATFORM_DELIVERY_CUT=0.10
 ```
 
 ### 3. Database setup
 
-Run the full schema in your Supabase SQL Editor. The schema creates all tables, RLS policies, triggers, and functions.
+Run all of `schema.sql` in the Supabase SQL Editor on a **new, empty project**. It creates the tables, access rules, triggers and functions. Then, in the dashboard:
+
+1. **Database → Publications:** add `orders` and `rider_locations` to `supabase_realtime` for live updates.
+2. **Storage:** create a public bucket named `avatars` for profile pictures.
+
+If you have a database from before December 2026, the app now needs the functions in section 9 of the file, so compare the two before updating.
 
 Key tables:
 - `profiles` — extends auth.users (role, approval, suspension)
@@ -221,7 +232,6 @@ Open [http://localhost:3000](http://localhost:3000).
 - Order items list with special instructions
 - Earnings for this delivery shown upfront
 - Order status timeline (animated dot timeline)
-- "Picked Up — Start Delivery" button (status → `out_for_delivery`)
 - "Mark as Delivered" button (triggers payout release)
 
 **Earnings**
@@ -313,16 +323,13 @@ Example — ৳500 order:
 pending_payment → paid → accepted → preparing → ready_for_pickup → out_for_delivery → delivered
                                                                                          ↓
                                                                                payouts released
-Any status → cancelled (admin only or payment failure)
-cancelled  → wallet refunded automatically
 ```
 
 **Wallet rules:**
 - Top up with dummy card — any 16-digit number, any future expiry, any CVV
-- Minimum top-up: ৳100
+- Top-ups from ৳100 to ৳100,000
 - Balance can never go below ৳0 (DB constraint)
-- Placing order deducts `total_amount` from wallet
-- Cancellation refunds `total_amount` to wallet
+- Placing order deducts the total, which the database calculates from the menu
 
 **Cashout rules (rider & vendor):**
 - Minimum cashout: ৳100
@@ -400,9 +407,9 @@ src/
 │   ├── supabase/            # Browser client, server client, middleware helper
 │   └── actions/             # Server actions:
 │       ├── auth.ts          # signIn, signUp, signOut
-│       ├── orders.ts        # placeOrder, cancelOrder
+│       ├── orders.ts        # placeOrder
 │       ├── vendor.ts        # upsertRestaurant, menu CRUD, toggleOpen
-│       ├── rider.ts         # acceptOrder, markPickedUp, markDelivered
+│       ├── rider.ts         # acceptOrder, markDelivered, updateVendorOrderStatus
 │       ├── admin.ts         # approveRestaurant, approveRider, suspendUser
 │       ├── reviews.ts       # submitReview
 │       ├── reports.ts       # fileReport, dismissReport, warnUser
@@ -431,7 +438,21 @@ src/
 
 ---
 
+## Tests
+
+```bash
+npm test          # 22 tests
+npm run typecheck
+```
+
+The tests load the real `schema.sql` into an in-memory Postgres and call it as signed-in users with row level security on. They cover tampered prices, bad quantities, two riders taking one order, double payouts, over-large cash-outs and self-promotion to admin.
+
+---
+
 ## Known Limitations
+
+- Orders cannot be cancelled or refunded from the app yet
+- Profile rows, including phone numbers, are readable by anyone; hide `phone` behind a function before real use
 
 - No real payment gateway — wallet top-up and cashout use mock card details
 - No SMS or email notifications — all updates are in-app or via Realtime
@@ -440,3 +461,9 @@ src/
 - No rider reassignment UI — only admin can reassign, done directly in DB
 - No photo upload on reports (text description only)
 - Directions API route recalculates on page load only (not every GPS ping)
+
+---
+
+## Author
+
+Maintained by [Md. Raja Mia Raj](https://github.com/mrrajamiaraj). The commit history lists everyone who contributed.

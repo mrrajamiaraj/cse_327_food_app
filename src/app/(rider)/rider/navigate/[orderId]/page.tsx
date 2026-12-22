@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { markPickedUp, markDelivered } from '@/lib/actions/rider'
+import { markDelivered } from '@/lib/actions/rider'
 import NavigateClient from './NavigateClient'
 import type { Database } from '@/types/database.types'
 
@@ -56,7 +56,6 @@ export default async function RiderNavigatePage({
   } | null
 
   const status = order.status as OrderStatus
-  const canMarkPickedUp = status === 'accepted'
   const canMarkDelivered = status === 'out_for_delivery'
 
   const PLATFORM_DELIVERY_CUT = 0.10
@@ -143,25 +142,6 @@ export default async function RiderNavigatePage({
 
       {/* Action buttons */}
       <div className="space-y-3">
-        {canMarkPickedUp && (
-          <form
-            action={async (fd: FormData) => {
-              'use server'
-              const err = await markPickedUp(fd.get('order_id') as string)
-              if (err) console.error('[markPickedUp]', err)
-            }}
-          >
-            <input type="hidden" name="order_id" value={orderId} />
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl text-white font-semibold hover:opacity-90 transition"
-              style={{ backgroundColor: '#D70F64' }}
-            >
-              ✅ Picked Up — Start Delivery
-            </button>
-          </form>
-        )}
-
         {canMarkDelivered && (
           <form
             action={async (fd: FormData) => {

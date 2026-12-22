@@ -98,7 +98,7 @@ export default function VendorAnalytics({ orders, orderItems }: { orders: Order[
               <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
               <YAxis tick={{ fontSize: 10 }} width={45} tickFormatter={v => `৳${v}`} />
-              <Tooltip formatter={(v: number) => [`৳${v}`, 'Revenue']} />
+              <Tooltip formatter={(v) => [`৳${v}`, 'Revenue']} />
               <Line type="monotone" dataKey="revenue" stroke={PINK} strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
