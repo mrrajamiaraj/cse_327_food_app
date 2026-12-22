@@ -7,14 +7,13 @@ import { useCart, useStored } from '@/hooks/useCart'
 import { getCart, cartTotals, clearCart, writeStored, INSTRUCTIONS_KEY } from '@/lib/cart'
 import { placeOrder } from '@/lib/actions/orders'
 import { MAPS_CONFIG } from '@/lib/maps/google'
+import { NO_DELIVERY, placePin, typeAddress, type Pin } from '@/lib/deliveryPin'
 
 export default function CheckoutClient({ walletBalance }: { walletBalance: number }) {
   const cart = useCart()
   const instructions = useStored(INSTRUCTIONS_KEY) ?? ''
-  const [address, setAddress] = useState('')
-  const [deliveryLat, setDeliveryLat] = useState<number | null>(null)
-  const [deliveryLng, setDeliveryLng] = useState<number | null>(null)
-  const [hasPin, setHasPin] = useState(false)
+  const [delivery, setDelivery] = useState(NO_DELIVERY)
+  const { address, pin } = delivery
   const [error, formAction, pending] = useActionState(placeOrder, null)
   const router = useRouter()
 
@@ -24,7 +23,10 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
   const mapRef = useRef<HTMLDivElement>(null)
   const markerRef = useRef<google.maps.Marker | null>(null)
   const mapInstanceRef = useRef<google.maps.Map | null>(null)
+  const [mapReady, setMapReady] = useState(false)
   const mapInitedRef = useRef(false)
+  // Goes up whenever the customer sets the address, so a slow location lookup cannot undo it.
+  const addressVersionRef = useRef(0)
 
   useEffect(() => {
     // Read directly: on the first render useCart() has not seen the browser's storage yet.
@@ -41,33 +43,49 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
     }
   }, [pending, error, router])
 
-  const placeMarkerAt = useCallback((map: google.maps.Map, lat: number, lng: number) => {
-    const pos = { lat, lng }
-    const icon = {
-      path: google.maps.SymbolPath.CIRCLE,
-      scale: 10,
-      fillColor: '#D70F64',
-      fillOpacity: 1,
-      strokeColor: '#ffffff',
-      strokeWeight: 2,
+  const showAddress = useCallback((text: string) => {
+    if (inputRef.current) inputRef.current.value = text
+  }, [])
+
+  const setPin = useCallback((next: Pin, text?: string) => {
+    addressVersionRef.current++
+    setDelivery((d) => placePin(d, next, text))
+    if (text !== undefined) showAddress(text)
+  }, [showAddress])
+
+  // The marker follows the pin, and goes away with it.
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!pin) {
+      markerRef.current?.setMap(null)
+      markerRef.current = null
+      return
     }
+    if (!map) return
     if (markerRef.current) {
-      markerRef.current.setPosition(pos)
+      markerRef.current.setPosition(pin)
     } else {
-      markerRef.current = new google.maps.Marker({ position: pos, map, draggable: true, icon })
+      markerRef.current = new google.maps.Marker({
+        position: pin,
+        map,
+        draggable: true,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 10,
+          fillColor: '#D70F64',
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 2,
+        },
+      })
       markerRef.current.addListener('dragend', () => {
-        const p = markerRef.current!.getPosition()
-        if (!p) return
-        setDeliveryLat(p.lat())
-        setDeliveryLng(p.lng())
+        const p = markerRef.current?.getPosition()
+        if (p) setPin({ lat: p.lat(), lng: p.lng() })
       })
     }
-    map.panTo(pos)
+    map.panTo(pin)
     map.setZoom(16)
-    setDeliveryLat(lat)
-    setDeliveryLng(lng)
-    setHasPin(true)
-  }, [])
+  }, [pin, mapReady, setPin])
 
   useEffect(() => {
     if (!inputRef.current || !mapRef.current) return
@@ -86,10 +104,11 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
         zoom: MAPS_CONFIG.defaultZoom,
       })
       mapInstanceRef.current = map
+      setMapReady(true)
 
       map.addListener('click', (e: google.maps.MapMouseEvent) => {
         if (!e.latLng) return
-        placeMarkerAt(map, e.latLng.lat(), e.latLng.lng())
+        setPin({ lat: e.latLng.lat(), lng: e.latLng.lng() })
       })
 
       const autocomplete = new google.maps.places.Autocomplete(inputRef.current!, {
@@ -100,38 +119,30 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
       autocomplete.addListener('place_changed', () => {
         const place = autocomplete.getPlace()
         if (!place.geometry?.location || !place.formatted_address) return
-        const newLat = place.geometry.location.lat()
-        const newLng = place.geometry.location.lng()
-        if (inputRef.current) inputRef.current.value = place.formatted_address
-        setAddress(place.formatted_address)
-        placeMarkerAt(map, newLat, newLng)
+        const { lat, lng } = place.geometry.location
+        setPin({ lat: lat(), lng: lng() }, place.formatted_address)
       })
     })
-  }, [cart.restaurantId, placeMarkerAt])
+  }, [cart.restaurantId, setPin])
 
   function shareLocation() {
     if (!navigator.geolocation) return
     setLocating(true)
+    const asked = ++addressVersionRef.current
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude
-        const lng = pos.coords.longitude
-        const map = mapInstanceRef.current
-        if (map) placeMarkerAt(map, lat, lng)
+      ({ coords }) => {
+        setLocating(false)
+        if (addressVersionRef.current !== asked) return
+        const here = { lat: coords.latitude, lng: coords.longitude }
 
-        // Set coord fallback immediately so submit enables while geocoder runs
-        const fallback = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-        setAddress(fallback)
-        if (inputRef.current) inputRef.current.value = fallback
-
-        const geocoder = new google.maps.Geocoder()
-        geocoder.geocode({ location: { lat, lng } }, (results, status) => {
-          setLocating(false)
-          const addr = (status === 'OK' && results?.[0])
-            ? results[0].formatted_address
-            : `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-          setAddress(addr)
-          if (inputRef.current) inputRef.current.value = addr
+        // Show the coordinates at once, so ordering works while the street address is looked up.
+        setPin(here, `${here.lat.toFixed(6)}, ${here.lng.toFixed(6)}`)
+        if (!mapInstanceRef.current) return
+        const placed = addressVersionRef.current
+        new google.maps.Geocoder().geocode({ location: here }, (results, status) => {
+          if (status === 'OK' && results?.[0] && addressVersionRef.current === placed) {
+            setPin(here, results[0].formatted_address)
+          }
         })
       },
       () => setLocating(false),
@@ -142,7 +153,7 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
   const items = Object.values(cart.items)
   const { subtotal, deliveryFee, total } = cartTotals(cart.items)
   const insufficient = walletBalance < total
-  const canSubmit = !pending && !insufficient && (!!address.trim() || hasPin) && !error?.startsWith('ok:')
+  const canSubmit = !pending && !insufficient && (!!address.trim() || !!pin) && !error?.startsWith('ok:')
 
   return (
     <div className="max-w-lg mx-auto">
@@ -164,8 +175,8 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
           )}
         />
         <input type="hidden" name="delivery_address_text" value={address} />
-        <input type="hidden" name="delivery_lat" value={deliveryLat ?? ''} />
-        <input type="hidden" name="delivery_lng" value={deliveryLng ?? ''} />
+        <input type="hidden" name="delivery_lat" value={pin?.lat ?? ''} />
+        <input type="hidden" name="delivery_lng" value={pin?.lng ?? ''} />
         <input type="hidden" name="special_instructions" value={instructions} />
 
         {/* Wallet balance */}
@@ -200,12 +211,16 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
             ref={inputRef}
             type="text"
             defaultValue={address}
-            onChange={(e) => { setAddress(e.target.value); setHasPin(false) }}
+            onChange={(e) => {
+              const text = e.target.value
+              addressVersionRef.current++
+              setDelivery((d) => typeAddress(d, text))
+            }}
             required
             placeholder="e.g. House 12, Road 5, Gulshan 1, Dhaka"
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#D70F64] focus:ring-2 focus:ring-[#D70F64]/20 transition"
           />
-          {address && !hasPin && (
+          {address && !pin && (
             <p className="text-xs text-amber-600">Select from dropdown or click map to pin delivery location.</p>
           )}
           <div
@@ -213,9 +228,9 @@ export default function CheckoutClient({ walletBalance }: { walletBalance: numbe
             className="w-full rounded-lg overflow-hidden border border-gray-200"
             style={{ height: 280 }}
           />
-          {hasPin && deliveryLat !== null && deliveryLng !== null && (
+          {pin && (
             <p className="text-xs text-gray-500">
-              📍 Lat: {deliveryLat.toFixed(6)}, Lng: {deliveryLng.toFixed(6)}
+              📍 Lat: {pin.lat.toFixed(6)}, Lng: {pin.lng.toFixed(6)}
               <span className="ml-2 text-gray-400">— drag marker or click map to fine-tune</span>
             </p>
           )}
