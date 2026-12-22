@@ -733,6 +733,14 @@ export type Database = {
       }
     }
     Views: {
+      public_profiles: {
+        Row: {
+          avatar_url: string | null
+          full_name: string
+          id: string
+        }
+        Relationships: []
+      }
       payout_summary: {
         Row: {
           delivery_commission: number | null

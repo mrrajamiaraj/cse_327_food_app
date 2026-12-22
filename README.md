@@ -441,18 +441,17 @@ src/
 ## Tests
 
 ```bash
-npm test          # 33 tests
+npm test          # 40 tests
 npm run typecheck
 ```
 
-The tests load the real `schema.sql` into an in-memory Postgres and call it as signed-in users with row level security on. They cover tampered prices, bad quantities, two riders taking one order, double payouts, over-large cash-outs and self-promotion to admin.
+The tests load the real `schema.sql` into an in-memory Postgres and call it as signed-in users with row level security on. They cover tampered prices, bad quantities, two riders taking one order, double payouts, over-large cash-outs, self-promotion to admin, false reports and reviews, and who can see phone numbers and rider locations.
 
 ---
 
 ## Known Limitations
 
 - Orders cannot be cancelled or refunded from the app yet
-- Profile rows, including phone numbers, are readable by anyone; hide `phone` behind a function before real use
 
 - No real payment gateway — wallet top-up and cashout use mock card details
 - No SMS or email notifications — all updates are in-app or via Realtime

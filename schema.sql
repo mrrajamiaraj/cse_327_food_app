@@ -323,10 +323,13 @@ create policy "Users update own profile"
   on profiles for update
   using (auth.uid() = id);
 
--- Public: customers need to see restaurant owner names, etc.
-create policy "Profiles are publicly readable"
-  on profiles for select
-  using (true);
+-- Phone numbers, warnings and suspensions stay between the user and the admins. Names for orders
+-- and reviews come from this view, which skips the policies above, so it is read-only and holds
+-- nothing private.
+create view public_profiles as
+  select id, full_name, avatar_url from profiles;
+revoke all on public_profiles from public, anon, authenticated;
+grant select on public_profiles to authenticated;
 
 -- ---- RESTAURANTS ----
 create policy "Anyone can view approved restaurants"
@@ -474,9 +477,17 @@ create policy "Rider manages own location"
   on rider_locations for all
   using (rider_id = auth.uid());
 
-create policy "Anyone can read rider locations"
+-- Only while that rider is bringing them an order
+create policy "Customer follows own delivery"
   on rider_locations for select
-  using (true);
+  using (
+    exists (
+      select 1 from orders o
+      where o.rider_id = rider_locations.rider_id
+        and o.customer_id = auth.uid()
+        and o.status = 'out_for_delivery'
+    )
+  );
 
 
 -- ---- ADMIN ----
@@ -488,6 +499,7 @@ returns boolean as $$
   );
 $$ language sql stable security definer set search_path = public;
 
+create policy "Admin sees profiles"          on profiles          for select using (is_admin());
 create policy "Admin updates profiles"       on profiles          for update using (is_admin());
 create policy "Admin manages restaurants"    on restaurants       for all    using (is_admin());
 create policy "Admin sees menu items"        on menu_items        for select using (is_admin());
