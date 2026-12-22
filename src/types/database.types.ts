@@ -53,6 +53,47 @@ export type Database = {
           },
         ]
       }
+      cashouts: {
+        Row: {
+          amount: number
+          card_holder: string
+          card_last4: string
+          created_at: string
+          id: string
+          recipient_id: string
+          recipient_type: string
+          status: string
+        }
+        Insert: {
+          amount: number
+          card_holder: string
+          card_last4: string
+          created_at?: string
+          id?: string
+          recipient_id: string
+          recipient_type: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          card_holder?: string
+          card_last4?: string
+          created_at?: string
+          id?: string
+          recipient_id?: string
+          recipient_type?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cashouts_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_items: {
         Row: {
           category: string | null
@@ -751,7 +792,29 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      accept_delivery: { Args: { p_order_id: string }; Returns: undefined }
+      advance_order: {
+        Args: { p_order_id: string; p_status: Database["public"]["Enums"]["order_status"] }
+        Returns: undefined
+      }
+      complete_delivery: { Args: { p_order_id: string }; Returns: undefined }
+      is_admin: { Args: never; Returns: boolean }
+      place_order: {
+        Args: {
+          p_address: string
+          p_instructions?: string
+          p_items: Json
+          p_lat?: number
+          p_lng?: number
+          p_restaurant_id: string
+        }
+        Returns: string
+      }
+      request_cashout: {
+        Args: { p_amount: number; p_card_holder: string; p_card_last4: string }
+        Returns: undefined
+      }
+      top_up_wallet: { Args: { p_amount: number; p_card_last4: string }; Returns: undefined }
     }
     Enums: {
       order_status:

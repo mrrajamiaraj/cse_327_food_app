@@ -108,7 +108,7 @@ export default function AdminAnalytics({ orders, profiles, platformEarnings }: {
               <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
               <YAxis tick={{ fontSize: 10 }} width={50} tickFormatter={v => `৳${v}`} />
-              <Tooltip formatter={(v: number) => [`৳${v}`, 'Revenue']} />
+              <Tooltip formatter={(v) => [`৳${v}`, 'Revenue']} />
               <Area type="monotone" dataKey="revenue" stroke={PINK} strokeWidth={2} fill="url(#revenueGrad)" dot={false} />
             </AreaChart>
           </ResponsiveContainer>
@@ -127,7 +127,7 @@ export default function AdminAnalytics({ orders, profiles, platformEarnings }: {
               <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
               <YAxis tick={{ fontSize: 10 }} width={50} tickFormatter={v => `৳${v}`} />
-              <Tooltip formatter={(v: number) => [`৳${v}`, 'Earnings']} />
+              <Tooltip formatter={(v) => [`৳${v}`, 'Earnings']} />
               <Area type="monotone" dataKey="earnings" stroke="#4ade80" strokeWidth={2} fill="url(#earningsGrad)" dot={false} />
             </AreaChart>
           </ResponsiveContainer>

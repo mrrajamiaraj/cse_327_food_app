@@ -101,7 +101,7 @@ const TOOLS: OpenAI.Chat.ChatCompletionTool[] = [
     type: 'function',
     function: {
       name: 'get_order_help',
-      description: 'Get help options for a specific order — cancellation eligibility and how to report an issue.',
+      description: 'Get help options for a specific order, such as how to report an issue.',
       parameters: {
         type: 'object',
         properties: {
@@ -284,15 +284,12 @@ async function executeTool(
         .eq('customer_id', userId)
         .single()
       if (!data) return 'Order not found.'
-      const cancellable = ['pending_payment', 'paid'].includes(data.status)
       const reportable = ['delivered', 'cancelled'].includes(data.status)
       return JSON.stringify({
         order_id: data.id.slice(0, 8),
         current_status: data.status,
-        can_cancel: cancellable,
-        cancel_note: cancellable
-          ? 'You can cancel this order from the Orders page.'
-          : 'This order cannot be cancelled at this stage.',
+        can_cancel: false,
+        cancel_note: 'Orders cannot be cancelled in the app yet. Contact the restaurant or file a report.',
         can_report: reportable,
         report_note: reportable
           ? 'You can file a report from the Orders page after the order is completed.'
@@ -312,14 +309,21 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const { messages } = await req.json() as { messages: OpenAI.Chat.ChatCompletionMessageParam[] }
+    // Keep only plain user and assistant turns, so a request cannot add its own system prompt.
+    const body = await req.json() as { messages?: { role?: string; content?: unknown }[] }
+    const messages = (body.messages ?? [])
+      .filter((m): m is { role: 'user' | 'assistant'; content: string } =>
+        (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .slice(-20)
+      .map(({ role, content }) => ({ role, content: content.slice(0, 2000) }))
+    if (!messages.length) return NextResponse.json({ error: 'No message' }, { status: 400 })
 
     const SYSTEM: OpenAI.Chat.ChatCompletionSystemMessageParam = {
       role: 'system',
       content: `You are a helpful food delivery assistant for Food Lagbe, a food delivery app in Bangladesh.
 Help customers with orders, restaurants, wallet balance, and delivery tracking.
 Be concise and friendly. Use ৳ for currency. Show only first 8 chars of order IDs.
-For placing orders, cancelling, or topping up wallet — direct them to use the app UI.
+For placing orders or topping up the wallet, direct them to the app UI. Orders cannot be cancelled in the app yet.
 Today: ${new Date().toLocaleDateString('en-GB')}.`,
     }
 
@@ -343,7 +347,7 @@ Today: ${new Date().toLocaleDateString('en-GB')}.`,
 
       // Execute all tool calls in parallel
       const toolResults = await Promise.all(
-        choice.message.tool_calls.map(async (tc) => {
+        choice.message.tool_calls.filter((tc) => tc.type === 'function').map(async (tc) => {
           const result = await executeTool(
             tc.function.name,
             JSON.parse(tc.function.arguments) as Record<string, unknown>,
