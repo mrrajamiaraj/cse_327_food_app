@@ -246,6 +246,30 @@ test("a review needs the customer's own delivered order from that restaurant", a
   assert.equal((await root("select total_reviews from restaurants where id = $1", [SHOP]))[0].total_reviews, 1);
 });
 
+test("a rider's location is visible only to the customer they are delivering to", async () => {
+  await as(RIDER, `insert into rider_locations (rider_id, lat, lng) values ('${RIDER}', 23.8, 90.4)`);
+  const seen = async (user) => (await as(user, "select 1 from rider_locations")).length;
+  const orderId = await orderReadyForPickup();
+  assert.equal(await seen(CUSTOMER), 0, "not before pickup");
+  await as(RIDER, "select accept_delivery($1)", [orderId]);
+  assert.deepEqual([await seen(CUSTOMER), await seen(OTHER), await seen(null)], [1, 0, 0]);
+  await as(RIDER, "select complete_delivery($1)", [orderId]);
+  assert.equal(await seen(CUSTOMER), 0, "not after delivery");
+  assert.equal(await seen(RIDER), 1);
+});
+
+test("phone numbers and warnings are private, names are not", async () => {
+  await root(`update profiles set phone = '01700000000', admin_warning = 'Late' where id = '${RIDER}'`);
+  const phone = (user) => as(user, `select phone, admin_warning from profiles where id = '${RIDER}'`);
+  assert.deepEqual([await phone(CUSTOMER), await phone(null)], [[], []]);
+  assert.equal((await phone(RIDER))[0].phone, "01700000000");
+  assert.equal((await phone(ADMIN))[0].phone, "01700000000");
+  const [seen] = await as(CUSTOMER, `select * from public_profiles where id = '${RIDER}'`);
+  assert.deepEqual(seen, { id: RIDER, full_name: "rider", avatar_url: null });
+  await assert.rejects(as(CUSTOMER, "update public_profiles set full_name = 'x'"), /permission denied/);
+  await assert.rejects(as(null, "select 1 from public_profiles"), /permission denied/);
+});
+
 test("signed-out visitors can call none of the money functions", async () => {
   await assert.rejects(as(null, "select top_up_wallet(500, '4444')"), /permission denied/);
   await assert.rejects(as(null, "select complete_delivery($1)", [id(1)]), /permission denied/);

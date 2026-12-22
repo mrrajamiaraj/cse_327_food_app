@@ -63,7 +63,7 @@ export default async function VendorOrdersPage() {
   const customerIds = [...new Set((orders ?? []).map(o => o.customer_id).filter((x): x is string => !!x))]
   const riderIds    = [...new Set((orders ?? []).map(o => o.rider_id).filter((x): x is string => !!x))]
   const { data: profiles } = await supabase
-    .from('profiles').select('id, full_name').in('id', [...customerIds, ...riderIds])
+    .from('public_profiles').select('id, full_name').in('id', [...customerIds, ...riderIds])
   const profileMap: Record<string, string> = {}
   for (const p of profiles ?? []) profileMap[p.id] = p.full_name
 

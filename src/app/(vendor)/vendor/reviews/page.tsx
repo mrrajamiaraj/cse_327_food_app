@@ -40,7 +40,7 @@ export default async function VendorReviewsPage() {
   // Fetch reviewer names
   const customerIds = [...new Set((reviews ?? []).map(r => r.customer_id))]
   const { data: profiles } = customerIds.length
-    ? await supabase.from('profiles').select('id, full_name').in('id', customerIds)
+    ? await supabase.from('public_profiles').select('id, full_name').in('id', customerIds)
     : { data: [] }
   const nameMap: Record<string, string> = {}
   for (const p of profiles ?? []) nameMap[p.id] = p.full_name

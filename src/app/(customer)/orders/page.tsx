@@ -52,7 +52,7 @@ export default async function OrdersPage({
   // Fetch rider names separately
   const riderIds = [...new Set((orders ?? []).map(o => o.rider_id).filter((x): x is string => !!x))]
   const { data: riderProfiles } = riderIds.length
-    ? await supabase.from('profiles').select('id, full_name').in('id', riderIds)
+    ? await supabase.from('public_profiles').select('id, full_name').in('id', riderIds)
     : { data: [] }
   const riderMap: Record<string, string> = {}
   for (const p of riderProfiles ?? []) riderMap[p.id] = p.full_name

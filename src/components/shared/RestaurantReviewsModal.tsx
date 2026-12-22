@@ -60,7 +60,7 @@ export default function RestaurantReviewsModal({
 
     const ids = [...new Set(data.map(r => r.customer_id))]
     const { data: profiles } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, full_name')
       .in('id', ids)
     const nameMap: Record<string, string> = {}
