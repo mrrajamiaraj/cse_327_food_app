@@ -1,39 +1,30 @@
 'use client'
 
-import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { getCart, setQty, clearCart, cartTotals, type CartState } from '@/lib/cart'
-
-const INSTRUCTIONS_KEY = 'fp_instructions'
+import { useCart, useStored } from '@/hooks/useCart'
+import { setQty, clearCart, cartTotals, writeStored, INSTRUCTIONS_KEY } from '@/lib/cart'
 
 export default function CartPage() {
-  const [cart, setCart]                 = useState<CartState>({ items: {}, restaurantId: null })
-  const [instructions, setInstructions] = useState('')
+  const cart = useCart()
+  const instructions = useStored(INSTRUCTIONS_KEY) ?? ''
   const router = useRouter()
 
-  useEffect(() => {
-    setCart(getCart())
-    setInstructions(localStorage.getItem(INSTRUCTIONS_KEY) ?? '')
-  }, [])
-
   function handleInstructions(val: string) {
-    setInstructions(val)
-    localStorage.setItem(INSTRUCTIONS_KEY, val)
+    writeStored(INSTRUCTIONS_KEY, val)
   }
 
   const itemList = Object.values(cart.items)
   const { subtotal, deliveryFee, total } = cartTotals(cart.items)
 
   function handleQty(id: string, qty: number) {
-    setCart(setQty(id, qty))
+    setQty(id, qty)
   }
 
   function handleClear() {
     if (confirm('Clear cart?')) {
-      setCart(clearCart())
-      setInstructions('')
-      localStorage.removeItem(INSTRUCTIONS_KEY)
+      clearCart()
+      writeStored(INSTRUCTIONS_KEY, null)
     }
   }
 

@@ -12,19 +12,41 @@ export interface CartState {
   restaurantId: string | null
 }
 
-const KEY = 'fp_cart'
+export const CART_KEY = 'fp_cart'
+export const INSTRUCTIONS_KEY = 'fp_instructions'
+const CHANGED = 'fp-stored'
 
-export function getCart(): CartState {
-  if (typeof window === 'undefined') return { items: {}, restaurantId: null }
+// Every write announces itself, so all parts of the page show the same cart.
+// Other tabs hear about it through the browser's own "storage" event.
+export function writeStored(key: string, value: string | null) {
+  if (value === null) localStorage.removeItem(key)
+  else localStorage.setItem(key, value)
+  window.dispatchEvent(new Event(CHANGED))
+}
+
+export function subscribeToStored(onChange: () => void) {
+  window.addEventListener(CHANGED, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(CHANGED, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+export function parseCart(stored: string | null): CartState {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? { items: {}, restaurantId: null }
+    return JSON.parse(stored ?? 'null') ?? { items: {}, restaurantId: null }
   } catch {
     return { items: {}, restaurantId: null }
   }
 }
 
+export function getCart(): CartState {
+  return parseCart(typeof window === 'undefined' ? null : localStorage.getItem(CART_KEY))
+}
+
 export function saveCart(state: CartState) {
-  localStorage.setItem(KEY, JSON.stringify(state))
+  writeStored(CART_KEY, JSON.stringify(state))
 }
 
 export function addToCart(item: CartItem) {
@@ -52,6 +74,7 @@ export function addToCart(item: CartItem) {
 
 export function setQty(itemId: string, qty: number) {
   const cart = getCart()
+  if (!cart.items[itemId]) return cart // already removed, perhaps in another tab
   if (qty <= 0) {
     const { [itemId]: _, ...rest } = cart.items
     const next: CartState = {

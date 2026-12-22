@@ -14,8 +14,14 @@ export default function RiderNavigateMap({ origin, destination, hideRoute = fals
   const mapRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Compare the numbers, not the objects: a parent may pass new objects for the same place.
+  const { lat: fromLat, lng: fromLng } = origin
+  const { lat: toLat, lng: toLng } = destination
+
   useEffect(() => {
     if (!mapRef.current) return
+    const from = { lat: fromLat, lng: fromLng }
+    const to = { lat: toLat, lng: toLng }
 
     const loader = new Loader({
       apiKey: MAPS_CONFIG.apiKey,
@@ -24,13 +30,13 @@ export default function RiderNavigateMap({ origin, destination, hideRoute = fals
 
     loader.load().then(() => {
       const map = new google.maps.Map(mapRef.current!, {
-        center: origin,
+        center: from,
         zoom: 15,
       })
 
       if (hideRoute) {
         new google.maps.Marker({
-          position: origin,
+          position: from,
           map,
           title: 'Restaurant',
           icon: {
@@ -52,13 +58,13 @@ export default function RiderNavigateMap({ origin, destination, hideRoute = fals
       })
 
       directionsService.route(
-        { origin, destination, travelMode: google.maps.TravelMode.DRIVING },
+        { origin: from, destination: to, travelMode: google.maps.TravelMode.DRIVING },
         (result, status) => {
           if (status === 'OK' && result) directionsRenderer.setDirections(result)
         }
       )
     }).catch((e: Error) => setError(e.message))
-  }, [origin.lat, origin.lng, destination.lat, destination.lng, hideRoute])
+  }, [fromLat, fromLng, toLat, toLng, hideRoute])
 
   if (error) return (
     <div className="w-full h-52 bg-red-50 rounded-2xl flex items-center justify-center border border-red-100">

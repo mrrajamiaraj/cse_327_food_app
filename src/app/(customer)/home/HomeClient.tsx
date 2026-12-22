@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import RestaurantMap from '@/components/maps/RestaurantMap'
 import RestaurantReviewsModal from '@/components/shared/RestaurantReviewsModal'
+import { useFoodSearch } from '@/hooks/useFoodSearch'
 
 interface Restaurant {
   id: string
@@ -37,9 +38,6 @@ interface FoodResult {
 
 export default function HomeClient({ restaurants }: { restaurants: Restaurant[] }) {
   const [query, setQuery] = useState('')
-  const [foodResults, setFoodResults] = useState<FoodResult[]>([])
-  const [searching, setSearching] = useState(false)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const restaurantFiltered = restaurants.filter((r) => {
     const q = query.toLowerCase()
@@ -50,21 +48,7 @@ export default function HomeClient({ restaurants }: { restaurants: Restaurant[] 
   })
 
   // When restaurant search returns nothing, search menu items
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    if (!query || query.length < 2) { setFoodResults([]); return }
-    if (restaurantFiltered.length > 0) { setFoodResults([]); return }
-
-    debounceRef.current = setTimeout(async () => {
-      setSearching(true)
-      try {
-        const res = await fetch(`/api/search-food?q=${encodeURIComponent(query)}`)
-        const data = await res.json()
-        setFoodResults(data.results ?? [])
-      } catch { setFoodResults([]) }
-      finally { setSearching(false) }
-    }, 400)
-  }, [query, restaurantFiltered.length])
+  const { results: foodResults, searching } = useFoodSearch<FoodResult>(query, restaurantFiltered.length === 0)
 
   const mapPins = restaurants.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lng: r.lng }))
 

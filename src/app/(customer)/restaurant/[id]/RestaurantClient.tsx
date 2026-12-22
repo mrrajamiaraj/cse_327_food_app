@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { addToCart, getCart } from '@/lib/cart'
 
@@ -75,10 +76,13 @@ export default function RestaurantClient({
       {/* Hero */}
       <div className="relative h-52 sm:h-64 rounded-2xl overflow-hidden bg-gray-100 mb-6">
         {restaurant.cover_image_url ? (
-          <img
+          <Image
             src={restaurant.cover_image_url}
             alt={restaurant.name}
-            className="w-full h-full object-cover"
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 1024px"
+            className="object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-6xl bg-gradient-to-br from-pink-50 to-rose-100">
@@ -184,9 +188,11 @@ export default function RestaurantClient({
                       className="flex gap-3 bg-white rounded-xl border border-gray-100 p-3 shadow-sm"
                     >
                       {item.image_url && (
-                        <img
+                        <Image
                           src={item.image_url}
                           alt={item.name}
+                          width={80}
+                          height={80}
                           className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                         />
                       )}
