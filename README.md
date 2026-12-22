@@ -22,7 +22,7 @@ Prices, balances and payouts are worked out inside Postgres functions, never in 
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 16.2 (App Router) + TypeScript |
+| Framework | Next.js 16 (App Router) + TypeScript |
 | Styling | Tailwind CSS v4 + shadcn/ui |
 | Database | Supabase (PostgreSQL) |
 | Auth | Supabase Auth |
